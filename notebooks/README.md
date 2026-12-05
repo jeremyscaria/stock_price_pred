@@ -1,6 +1,5 @@
 # Main notebooks
 
-These notebooks support the small, shared-code workflow documented in the project [README](../README.md). They contain no saved results from a new execution.
 
 | Notebook | Purpose |
 | --- | --- |
