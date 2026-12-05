@@ -17,7 +17,16 @@ with st.spinner(f"Evaluating {ticker} on chronological data..."):
     result = evaluate_ticker(ticker)
 
 st.subheader(result.forecast_status)
-st.write(f"Input date: **{result.forecast_input_date.date()}** — {result.forecast_note}")
+st.write(f"Input date: **{result.forecast_input_date.date()}**: {result.forecast_note}")
+st.caption(
+    f"Validation-selected model: {result.selected_model}. "
+    f"LSTM validation-selected epochs: {result.lstm_epochs}."
+)
+st.caption(
+    f"Train targets: {result.train_rows} ({result.train_dates[0]} to {result.train_dates[1]}); "
+    f"validation: {result.validation_rows} ({result.validation_dates[0]} to {result.validation_dates[1]}); "
+    f"test: {result.test_rows} ({result.test_dates[0]} to {result.test_dates[1]})."
+)
 st.metric("Validation-selected estimate", f"{result.forecast_estimate:.3f}")
 st.metric("Persistence estimate", f"{result.persistence_estimate:.3f}")
 
