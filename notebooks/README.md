@@ -1,9 +1,5 @@
-# Main notebooks
+# Notebooks
 
-
-| Notebook | Purpose |
-| --- | --- |
-| [`data_exploration.ipynb`](data_exploration.ipynb) | Inspect the supplied CSV schema, dates, missing values, and next-row target alignment. |
-| [`model_comparison.ipynb`](model_comparison.ipynb) | Run the shared chronological comparison and chart for one selected ticker. |
-
-Historical feature-generation, LSTM, and portfolio work remains in [`experiments/notebooks/`](../experiments/notebooks/README.md).
+- [Data exploration](data_exploration.ipynb) reviews the supplied CSV fields and checks the next-close target alignment.
+- [Feature engineering](feature_engineering.ipynb) explains the past-only price features by calling the shared code in `stock_prediction.py`.
+- [Model comparison](model_comparison.ipynb) runs the included tickers through the shared chronological evaluation and presents the resulting metrics and charts.

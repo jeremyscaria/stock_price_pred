@@ -1,64 +1,55 @@
-# Historical stock-price experiments
+# Historical stock-price comparison
 
-This project compares next-session closing-price estimates with a simple baseline using the historical feature tables in the repository. It is a small educational example, not a live forecasting service or investment advice.
+A small project for exploring next-session closing-price regression on the supplied historical CSVs. It compares four regressors and a persistence baseline; it is not a live forecast or investment advice.
 
-## Project layout
+## Files
 
-- `stock_prediction.py` loads the shared data and implements evaluation, model selection, and charts.
-- `predict.py` provides the command-line workflow.
-- `app.py` provides a small Streamlit view of the same evaluation code.
-- `notebooks/` contains the main data inspection and model comparison notebooks.
-- `experiments/notebooks/` retains renamed historical feature-engineering, model-pipeline, LSTM, and portfolio notebooks.
-- `experiments/archive/` contains the old web exports and legacy app files; they are not part of the supported workflow.
-- `*.csv` are the supplied historical feature tables.
-
-See the [notebook index](notebooks/README.md) and [experiment index](experiments/notebooks/README.md) for context.
+- `stock_prediction.py` loads data, derives past-only features, trains models, evaluates splits, and creates charts.
+- `predict.py` runs one ticker from the command line.
+- `app.py` shows the same results in a small Streamlit app.
+- [`notebooks/data_exploration.ipynb`](notebooks/data_exploration.ipynb) inspects the supplied data.
+- [`notebooks/feature_engineering.ipynb`](notebooks/feature_engineering.ipynb) demonstrates the shared past-only feature preparation.
+- [`notebooks/model_comparison.ipynb`](notebooks/model_comparison.ipynb) runs all tickers through the central evaluator and records the full results.
+- `*.csv` are the supplied historical tables.
 
 ## Install and run
 
-Use Python 3.13. From the repository root, create the environment and install the listed packages:
+Use Python 3.13 from the repository root. On Windows, create the local environment and install the CPU-only PyTorch build plus project dependencies:
 
 ```powershell
 py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Run a ticker evaluation or start the app:
+Run an evaluation or start the app:
 
 ```powershell
 .\.venv\Scripts\python.exe predict.py GOOGL
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-The CLI opens a chart by default. Add `--no-chart` for batch or headless runs. Choose `GOOGL`, `IBM`, `JNJ`, `KO`, `NFLX`, `NIO`, or `NKE`.
+The CLI opens a chart; add `--no-chart` for a headless run. Choose `GOOGL`, `IBM`, `JNJ`, `KO`, `NFLX`, `NIO`, or `NKE`.
 
 ## Data and target
 
-Each CSV has 64 columns: a date, current OHLCV values, precomputed price lags, technical indicators, calendar fields, same-date index features, and `Close_forcast`. The target is the `Close(t)` from the next dated row. The loader checks this alignment for adjacent rows and excludes the final row’s target because its target date is not present in the file. It uses a small, explicit feature list and never passes the target into a model.
+Each CSV contains 64 columns: dates, current OHLCV values, precomputed lags and indicators, calendar values, index prices, and `Close_forcast`. The workflow reads only `Date`, `Close(t)`, and `Close_forcast`; the other supplied columns are not used. `Close_forcast` matches the close on the next dated row. The final row’s target is excluded because its target date is absent from the file.
 
-The files have no missing values. Their ranges are:
+The seven files have 5,608 rows total, no missing cells, and end on 2020-04-23. GOOGL, JNJ, KO, NFLX, and NKE each have 1,054 rows from 2016-02-17; IBM has 131 rows from 2019-10-16; NIO has 207 rows from 2019-06-28. The 20-row feature warm-up and final undated target leave 5,461 usable labeled rows. The CSVs are precomputed feature tables and do not document full upstream provenance; this project does not download or refresh prices. Full per-ticker counts and chronological split dates are in the [model comparison notebook](notebooks/model_comparison.ipynb).
 
-| Tickers | Rows per file | Date range |
-| --- | ---: | --- |
-| GOOGL, JNJ, KO, NFLX, NKE | 1,054 | 2016-02-17 to 2020-04-23 |
-| IBM | 131 | 2019-10-16 to 2020-04-23 |
-| NIO | 207 | 2019-06-28 to 2020-04-23 |
+## Models and evaluation
 
-After excluding the final row’s undated target, the usable sample counts are one lower. IBM and NIO therefore provide particularly small evaluation windows. The CSVs contain precomputed features, not raw histories from which this project rebuilds and audits each indicator. The repository has no provenance manifest for every CSV; archived feature notebooks describe Alpha Vantage retrieval, but that does not independently establish the origin or calculation of every supplied value. The workflow does not download or refresh data.
+Rows stay in date order: the first 60% train, the next 20% validate, and the final 20% test. Validation MAE selects the preferred model. All five comparisons use the same held-out target dates:
 
-## Evaluation and models
-
-Rows are sorted by date and split into the earliest 60% for training, the next 20% for validation, and the final 20% for testing. Validation MAE selects the preferred model. Each model is then refit on training plus validation rows and compared once on the same held-out test dates:
-
-- Persistence baseline: predict the next close as the current `Close(t)`.
+- Persistence: predict `Close(t)` as the next close.
 - Linear regression.
-- Random forest with a fixed, small tree depth.
-- XGBoost with a fixed, small tree depth.
+- Random forest and XGBoost with fixed, small tree configurations.
+- A small CPU PyTorch LSTM using the prior 10 feature rows. Its feature and target scalers fit on training data only; validation MAE selects its stopping epoch.
 
-MAE is the average absolute price error. RMSE is in the same price units and gives larger errors more weight. Lower values are better. The persistence baseline matters because daily prices often change little relative to their level; a complex model is useful only if it beats this simple prediction on unseen dates.
+The final model comparisons refit on training plus validation data before the single held-out test evaluation. The persistence baseline matters because daily prices can change little compared with their level; a more complex model is useful only when it improves on that simple rule for unseen dates. MAE and RMSE are price-error metrics; lower is better. R² describes variance explained and may be negative. F1 is not used because this project predicts prices, not up/down classes.
 
-In the local verification run, validation selected persistence for all seven tickers, and persistence had the lowest held-out MAE on all seven. For GOOGL, persistence MAE/RMSE was 18.009/28.233 versus 19.356/29.465 for linear regression. For IBM, it was 3.671/4.447 versus 16.539/18.695. KO linear regression had slightly lower test RMSE than persistence (1.022 versus 1.024), while its MAE was higher (0.674 versus 0.648). These are results from one historical split, not a promise of future performance.
+The CLI prints the validation and test MAE, RMSE, and R² for every model, the selected model, and the date ranges. The included histories are short, especially IBM and NIO; a single historical split cannot establish reliable future performance. The latest estimate is labeled historical because these files end in 2020. Prices and predictions are uncertain and are not investment advice.
 
-The included files are old and some contain only a few hundred rows or fewer. A single chronological holdout is useful for a demonstration but is not enough to establish robust future performance across market conditions. No neural network is part of the supported model comparison; the archived LSTM notebook is a limited historical experiment and is not evidence of a reliable advantage on these small samples. Prices and model estimates are uncertain.
+## Historical test findings
 
-The optional final estimate uses the most recent feature row and the model preferred on validation. Its final-row target is not used for fitting. With the included 2020 data, the CLI and app label this as a **historical estimate**, not a genuine current next-session forecast.
+On the shared chronological test dates, persistence had the lowest MAE for GOOGL (18.122), IBM (3.798), and JNJ (1.677). Linear regression had the lowest for KO (0.650), NFLX (6.483), NIO (0.120), and NKE (1.350), though its differences from persistence were small. Random Forest, XGBoost, and the LSTM had larger MAE than both of those models on every ticker in this run. The detailed per-model MAE, RMSE, R², split counts, settings, and charts are generated in the [model comparison notebook](notebooks/model_comparison.ipynb). These single historical test windows do not establish a reliable advantage or future performance.
